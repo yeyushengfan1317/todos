@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的待办</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%233b6ef6%22/><path d=%22M28 52l14 14 30-32%22 fill=%22none%22 stroke=%22white%22 stroke-width=%2210%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/></svg>">
+  <style>
+    :root {
+      --bg: #f3f4f7;
+      --card: #ffffff;
+      --text: #1f2329;
+      --muted: #8b919b;
+      --line: #eceef2;
+      --accent: #3b6ef6;
+      --accent-soft: #eaf0ff;
+      --danger: #e5534b;
+      --shadow: 0 12px 32px rgba(25, 35, 60, 0.08);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #13161b;
+        --card: #1c2027;
+        --text: #e8eaed;
+        --muted: #8b919b;
+        --line: #2a2f38;
+        --accent: #6b8fff;
+        --accent-soft: #232c44;
+        --danger: #f0716a;
+        --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 48px 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .app {
+      width: min(560px, 100%);
+      background: var(--card);
+      border-radius: 20px;
+      padding: 32px 28px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    header { margin-bottom: 22px; }
+    h1 { font-size: 26px; font-weight: 700; letter-spacing: 0.5px; }
+    .date { margin-top: 6px; font-size: 13px; color: var(--muted); }
+
+    .add-form { display: flex; gap: 10px; }
+    .add-form input {
+      flex: 1;
+      min-width: 0;
+      height: 46px;
+      padding: 0 16px;
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      background: transparent;
+      color: var(--text);
+      font-size: 15px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .add-form input::placeholder { color: var(--muted); }
+    .add-form input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .add-form button {
+      height: 46px;
+      padding: 0 22px;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: filter 0.15s, transform 0.1s;
+    }
+    .add-form button:hover { filter: brightness(1.06); }
+    .add-form button:active { transform: scale(0.97); }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin: 18px 0 6px;
+      padding: 4px;
+      background: var(--bg);
+      border-radius: 12px;
+    }
+    .tabs button {
+      flex: 1;
+      height: 34px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tabs button.active {
+      background: var(--card);
+      color: var(--accent);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .list { list-style: none; }
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 2px;
+      border-bottom: 1px solid var(--line);
+    }
+    .item:last-child { border-bottom: none; }
+
+    .check {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid var(--muted);
+      background: transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .check:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .check svg { opacity: 0; transform: scale(0.5); transition: opacity 0.15s, transform 0.15s; }
+    .item.done .check { background: var(--accent); border-color: var(--accent); }
+    .item.done .check svg { opacity: 1; transform: scale(1); }
+
+    .todo-text {
+      flex: 1;
+      font-size: 15px;
+      line-height: 1.5;
+      word-break: break-word;
+      transition: color 0.15s;
+    }
+    .item.done .todo-text {
+      color: var(--muted);
+      text-decoration: line-through;
+      text-decoration-color: var(--muted);
+    }
+
+    .del {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.15s, background 0.15s, color 0.15s;
+    }
+    .item:hover .del, .del:focus-visible { opacity: 1; }
+    .del:hover { background: rgba(229, 83, 75, 0.12); color: var(--danger); }
+    @media (hover: none) { .del { opacity: 0.6; } }
+
+    .empty {
+      display: none;
+      padding: 40px 0 32px;
+      text-align: center;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .empty.show { display: block; }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 50px;
+    }
+    #clear-done {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 8px;
+      transition: color 0.15s, background 0.15s;
+    }
+    #clear-done:hover { color: var(--danger); background: rgba(229, 83, 75, 0.08); }
+    #clear-done[hidden] { display: none; }
+
+    @media (max-width: 480px) {
+      body { padding: 20px 12px; }
+      .app { padding: 24px 18px 14px; border-radius: 16px; }
+      h1 { font-size: 22px; }
+      .add-form button { padding: 0 16px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>我的待办</h1>
+      <p class="date" id="date"></p>
+    </header>
+
+    <form class="add-form" id="add-form">
+      <input id="new-todo" type="text" placeholder="添加一个待办，按回车保存" autocomplete="off" maxlength="100">
+      <button type="submit">添加</button>
+    </form>
+
+    <div class="tabs" role="tablist">
+      <button type="button" data-filter="all" class="active" aria-pressed="true">全部</button>
+      <button type="button" data-filter="active" aria-pressed="false">待办</button>
+      <button type="button" data-filter="done" aria-pressed="false">已完成</button>
+    </div>
+
+    <ul class="list" id="list"></ul>
+    <p class="empty" id="empty"></p>
+
+    <footer class="footer">
+      <span id="count"></span>
+      <button type="button" id="clear-done" hidden>清除已完成</button>
+    </footer>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'naichen-todos';
+
+    let todos = loadTodos();
+    let filter = 'all';
+
+    const form = document.getElementById('add-form');
+    const input = document.getElementById('new-todo');
+    const listEl = document.getElementById('list');
+    const emptyEl = document.getElementById('empty');
+    const countEl = document.getElementById('count');
+    const clearBtn = document.getElementById('clear-done');
+    const tabBtns = Array.from(document.querySelectorAll('.tabs button'));
+
+    // 顶部日期，例如：12月15日 · 星期二
+    (function showDate() {
+      const d = new Date();
+      const week = '日一二三四五六'[d.getDay()];
+      document.getElementById('date').textContent =
+        (d.getMonth() + 1) + '月' + d.getDate() + '日 · 星期' + week;
+    })();
+
+    function loadTodos() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const data = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(data)) return [];
+        return data.filter(t => t && typeof t.text === 'string');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveTodos() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+      } catch (e) {
+        // 浏览器禁用了本地存储时忽略，页面本次仍可正常使用
+      }
+    }
+
+    function createTodoEl(todo) {
+      const li = document.createElement('li');
+      li.className = 'item' + (todo.done ? ' done' : '');
+      li.dataset.id = todo.id;
+
+      const check = document.createElement('button');
+      check.type = 'button';
+      check.className = 'check';
+      check.setAttribute('aria-label', todo.done ? '标记为未完成' : '标记为已完成');
+      check.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 8.5l3.5 3.5 7-7.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      check.addEventListener('click', () => {
+        todo.done = !todo.done;
+        saveTodos();
+        render();
+      });
+
+      const text = document.createElement('span');
+      text.className = 'todo-text';
+      text.textContent = todo.text; // 用 textContent 写入，避免用户输入被当成 HTML 执行
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'del';
+      del.setAttribute('aria-label', '删除待办');
+      del.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
+      del.addEventListener('click', () => {
+        todos = todos.filter(t => t.id !== todo.id);
+        saveTodos();
+        render();
+      });
+
+      li.append(check, text, del);
+      return li;
+    }
+
+    function render() {
+      const visible = todos.filter(t => {
+        if (filter === 'active') return !t.done;
+        if (filter === 'done') return t.done;
+        return true;
+      });
+
+      listEl.innerHTML = '';
+      visible.forEach(t => listEl.appendChild(createTodoEl(t)));
+
+      const messages = {
+        all: '还没有待办，在上面添加第一项吧',
+        active: '没有未完成的事项',
+        done: '还没有已完成的事项'
+      };
+      emptyEl.textContent = messages[filter];
+      emptyEl.classList.toggle('show', visible.length === 0);
+      listEl.hidden = visible.length === 0;
+
+      const doneCount = todos.filter(t => t.done).length;
+      const activeCount = todos.length - doneCount;
+      if (todos.length === 0) countEl.textContent = '共 0 项';
+      else if (activeCount === 0) countEl.textContent = '共 ' + todos.length + ' 项，全部完成';
+      else countEl.textContent = '还有 ' + activeCount + ' 项未完成';
+
+      clearBtn.hidden = doneCount === 0;
+
+      tabBtns.forEach(btn => {
+        const active = btn.dataset.filter === filter;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+    }
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      todos.unshift({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        text,
+        done: false
+      });
+      if (filter === 'done') filter = 'all';
+      saveTodos();
+      render();
+      input.value = '';
+      input.focus();
+    });
+
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filter = btn.dataset.filter;
+        render();
+      });
+    });
+
+    clearBtn.addEventListener('click', () => {
+      todos = todos.filter(t => !t.done);
+      saveTodos();
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
