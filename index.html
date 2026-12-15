@@ -461,6 +461,7 @@
     html.is-widget .title-input { height: 34px; font-size: 14px; }
     html.is-widget .add-btn { height: 30px; padding: 0 14px; font-size: 13px; border-radius: 9px; }
     html.is-widget .tools { margin-top: 2px; margin-left: -8px; gap: 0 2px; }
+    html.is-widget .note-wrap { display: none; }
     html.is-widget .pill { height: 26px; padding: 0 8px; font-size: 12px; }
     html.is-widget .col { margin-bottom: 14px; outline-offset: 3px; scroll-margin-top: 12px; }
     html.is-widget .col-head { padding-bottom: 6px; gap: 7px; }
@@ -719,6 +720,26 @@
     .sc-yd.has.un::after { background: var(--todo-accent); }
     .sc-yd.today { background: var(--accent); color: var(--accent-ink); font-weight: 800; }
     .sc-yd.today::after { background: var(--accent-ink); }
+
+    /* ---------- 备注 / 起止时间 ---------- */
+    .pop-note { width: 264px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .pop-note textarea, .modal textarea {
+      width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line);
+      background: var(--input-bg); color: var(--text); font: inherit; font-size: 13px;
+      line-height: 1.5; outline: none; resize: vertical; min-height: 72px;
+    }
+    .pop-note textarea:focus, .modal textarea:focus { border-color: var(--text-2); }
+    .pop-note .link-btn { align-self: flex-end; }
+    .modal textarea { min-height: 76px; }
+    .field-row input.invalid, .modal input.invalid { border-color: var(--overdue); }
+    .pill-note.has { color: var(--text); }
+    .pill-note.has svg { opacity: 1; }
+    .card-note { display: flex; align-items: flex-start; gap: 4px; margin-top: 1px; font-size: 12px; color: var(--text-2); line-height: 1.45; }
+    .card-note svg { flex: 0 0 auto; width: 12px; height: 12px; margin-top: 2px; opacity: 0.55; }
+    .card-note span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+    .card.is-done .card-note { opacity: 0.65; }
+    .sc-ev.tall { justify-content: flex-start; }
+    .sc-ev-note { margin-top: 2px; font-size: 11px; line-height: 1.4; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   </style>
 </head>
 <body>
@@ -759,7 +780,7 @@
 
         <button type="button" class="nav-item" data-view="archive">
           <span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7zM3 4h18v3H3zM10 11h4"/></svg></span>
-          <span>归档</span>
+          <span>已完成</span>
           <span class="nav-count" id="count-archive">0</span>
         </button>
 
@@ -822,7 +843,10 @@
                 </div>
                 <div class="field-row">
                   <label>日期<input type="date" id="composer-date"></label>
-                  <label>时间<input type="time" id="composer-time"></label>
+                </div>
+                <div class="field-row">
+                  <label>开始<input type="time" id="composer-time"></label>
+                  <label>结束（可选）<input type="time" id="composer-end"></label>
                 </div>
                 <button type="button" class="link-btn" id="clear-date">不设时间</button>
               </div>
@@ -837,6 +861,17 @@
                 <button type="button" class="pop-item" data-prio="P1"><span class="prio prio-P1">P1</span><span class="zh">高</span></button>
                 <button type="button" class="pop-item" data-prio="P2"><span class="prio prio-P2">P2</span><span class="zh">普通</span></button>
                 <button type="button" class="pop-item" data-prio="P3"><span class="prio prio-P3">P3</span><span class="zh">低</span></button>
+              </div>
+            </div>
+
+            <div class="pop-wrap note-wrap">
+              <button type="button" class="pill pill-note" id="note-btn" aria-haspopup="true" aria-expanded="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 15h5M14 15v5"/><path d="M8.5 9h7M8.5 12.5h4.5"/></svg>
+                <span id="note-label">备注</span>
+              </button>
+              <div class="pop pop-note" id="note-pop" hidden>
+                <textarea id="composer-note" rows="3" maxlength="300" placeholder="添加备注（可选）"></textarea>
+                <button type="button" class="link-btn" id="clear-note">清空备注</button>
               </div>
             </div>
 
@@ -896,7 +931,8 @@
           </select>
         </label>
         <label>日期<input type="date" id="edit-date"></label>
-        <label>时间<input type="time" id="edit-time"></label>
+        <label>开始时间<input type="time" id="edit-time"></label>
+        <label>结束时间<input type="time" id="edit-end"></label>
         <label>优先级
           <select id="edit-prio">
             <option value="P0">P0 紧急</option>
@@ -906,6 +942,7 @@
           </select>
         </label>
       </div>
+      <label class="modal-note">备注<textarea id="edit-note" rows="3" maxlength="300" placeholder="写点备注（可选）"></textarea></label>
       <div class="modal-foot">
         <button type="button" class="btn-ghost" id="edit-cancel">取消</button>
         <button type="submit" class="add-btn">保存</button>
@@ -931,7 +968,7 @@
     };
     const PRIORITIES = ['P0', 'P1', 'P2', 'P3'];
     const PRIO_LABEL = { P0: '紧急', P1: '高', P2: '普通', P3: '低' };
-    const VIEW_TITLES = { today: '今日', schedule: '日程', work: '工作区', life: '生活区', archive: '归档', stats: '统计' };
+    const VIEW_TITLES = { today: '今日', schedule: '日程', work: '工作区', life: '生活区', archive: '已完成', stats: '统计' };
     const ZONE_NAMES = { work: '工作区', life: '生活区' };
     const ACTIVE_STATUSES = ['todo', 'doing', 'long', 'onhold'];
     const WPARAMS = new URLSearchParams(location.search);
@@ -958,7 +995,8 @@
       list: svgWrap('<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1" fill="currentColor" stroke="none"/>', 15),
       cal: svgWrap('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>', 15),
       chevL: svgWrap('<path d="M15 5l-7 7 7 7"/>', 15),
-      chevR: svgWrap('<path d="M9 5l7 7-7 7"/>', 15)
+      chevR: svgWrap('<path d="M9 5l7 7-7 7"/>', 15),
+      note: svgWrap('<path d="M5 4h14v11l-5 5H5z"/><path d="M14 15h5M14 15v5"/><path d="M8.5 9h7M8.5 12.5h4.5"/>', 14)
     };
 
     /* ---------- 小工具 ---------- */
@@ -974,6 +1012,28 @@
       if (!m) return null;
       return new Date(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 9, m[5] ? +m[5] : 0);
     }
+    function parseHM(s) {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || ''));
+      if (!m) return null;
+      const v = (+m[1]) * 60 + (+m[2]);
+      return v >= 0 && v <= 1440 ? v : null;
+    }
+    function validEnd(startHM, endHM) {
+      const s = parseHM(startHM), e = parseHM(endHM);
+      return e !== null && s !== null && e > s ? endHM : null;
+    }
+    // 结束时间（分钟数，晚于开始时间才算数）
+    function endMinOf(t) {
+      const d = parseDue(t.due);
+      const e = parseHM(t.end);
+      if (!d || e === null) return null;
+      const s = d.getHours() * 60 + d.getMinutes();
+      return e > s && e <= 1440 ? e : null;
+    }
+    function endHMOf(t) {
+      const e = endMinOf(t);
+      return e === null ? null : pad(Math.floor(e / 60)) + ':' + pad(e % 60);
+    }
     function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
     function dayDiff(d) { return Math.round((startOfDay(d) - startOfDay(new Date())) / 86400000); }
     function relDay(n) {
@@ -983,15 +1043,15 @@
       if (n === -1) return '昨天';
       return n > 2 ? n + ' 天后' : (-n) + ' 天前';
     }
-    function fmtShortDue(s) {
+    function fmtShortDue(s, endHM) {
       const d = parseDue(s);
       if (!d) return '到期';
-      return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + timeStr(d);
+      return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + timeStr(d) + (endHM ? '–' + endHM : '');
     }
-    function fmtDue(s) {
+    function fmtDue(s, endHM) {
       const d = parseDue(s);
       if (!d) return '未设置时间';
-      return fmtShortDue(s) + ' · ' + relDay(dayDiff(d));
+      return fmtShortDue(s, endHM) + ' · ' + relDay(dayDiff(d));
     }
     function fmtDone(ts) {
       const d = new Date(ts);
@@ -1011,21 +1071,22 @@
       const at = (dayOff, h, m) => dateStr(new Date(base.getFullYear(), base.getMonth(), base.getDate() + dayOff)) + ' ' + pad(h) + ':' + pad(m);
       const doneStamp = (dayOff, h, m) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + dayOff, h, m, 0, 0).getTime();
       let i = 0;
-      const mk = (title, zone, status, priority, due, doneAt) => ({
+      const mk = (title, zone, status, priority, due, doneAt, end, note) => ({
         id: 's' + (++i), title, zone, status, priority, due: due || null,
+        end: end || null, note: note || '',
         doneAt: doneAt || null, createdAt: now - i * 60000
       });
 
       return [
-        mk('定稿第二版主视觉', 'work', 'todo', 'P2', at(1, 15, 30)),
+        mk('定稿第二版主视觉', 'work', 'todo', 'P2', at(1, 15, 30), null, '17:00', '带上第二版配色和三套字体方案'),
         mk('复查移动端首屏加载', 'work', 'todo', 'P1', at(3, 10, 20)),
         mk('校对推送文案', 'work', 'todo', 'P2', at(2, 16, 40)),
         mk('确认二轮推广排期', 'work', 'todo', 'P1', at(4, 14, 15)),
-        mk('联调首页推荐接口', 'work', 'doing', 'P0', at(0, 11, 30)),
+        mk('联调首页推荐接口', 'work', 'doing', 'P0', at(0, 11, 30), null, '13:00', '联调前先确认灰度环境'),
         mk('跟进内测反馈', 'work', 'doing', 'P1', at(1, 10, 0)),
         mk('对比两版注册按钮的点击率', 'work', 'doing', 'P2', at(7, 17, 30)),
-        mk('剪辑上线预告', 'work', 'doing', 'P2', at(3, 18, 20)),
-        mk('走查首页交互', 'work', 'done', 'P1', at(0, 9, 42), doneStamp(0, 9, 42)),
+        mk('剪辑上线预告', 'work', 'doing', 'P2', at(3, 18, 20), null, '20:00', '导出 1080p，封面用第三版'),
+        mk('走查首页交互', 'work', 'done', 'P1', at(0, 9, 42), doneStamp(0, 9, 42), '10:30'),
         mk('更新产品截图', 'work', 'done', 'P2', at(0, 8, 50), doneStamp(0, 8, 50)),
         mk('确认灰度名单', 'work', 'done', 'P0', at(-1, 17, 35), doneStamp(-1, 17, 35)),
         mk('补齐埋点文档', 'work', 'done', 'P2', at(-2, 16, 28), doneStamp(-2, 16, 28)),
@@ -1035,10 +1096,10 @@
         mk('制作英文版预告', 'work', 'onhold', 'P3', at(2, 15, 10)),
         mk('第二轮投放测试', 'work', 'onhold', 'P2', at(4, 11, 45)),
         mk('首页自动播放视频改版', 'work', 'reject', 'P3', at(5, 10, 0)),
-        mk('去图书馆还《长安的荔枝》', 'life', 'todo', 'P1', at(2, 12, 45)),
+        mk('去图书馆还《长安的荔枝》', 'life', 'todo', 'P1', at(2, 12, 45), null, '13:30', '顺便续借《置身事内》'),
         mk('订下周的羽毛球场', 'life', 'todo', 'P2', at(5, 9, 0)),
         mk('给胶片相机买电池', 'life', 'todo', 'P3', at(6, 16, 30)),
-        mk('晚场电影《星际穿越》', 'life', 'doing', 'P1', at(0, 20, 30)),
+        mk('晚场电影《星际穿越》', 'life', 'doing', 'P1', at(0, 20, 30), null, '23:00', '提前 20 分钟到影院取票'),
         mk('整理旅行照片', 'life', 'doing', 'P3', at(6, 21, 0)),
         mk('剪一支周末短片', 'life', 'doing', 'P2', at(7, 19, 40)),
         mk('买两张晚场电影票', 'life', 'done', 'P1', at(0, 10, 3), doneStamp(0, 10, 3)),
@@ -1052,13 +1113,19 @@
     }
 
     function normalizeTask(t) {
+      const due = typeof t.due === 'string' && parseDue(t.due) ? t.due : null;
+      const d = parseDue(due);
+      let end = typeof t.end === 'string' && parseHM(t.end) !== null ? t.end : null;
+      if (!d || !end || !validEnd(timeStr(d), end)) end = null;
       return {
         id: typeof t.id === 'string' ? t.id : uid('t'),
         title: String(t.title),
         zone: t.zone === 'life' ? 'life' : 'work',
         status: STATUSES[t.status] ? t.status : 'todo',
         priority: PRIORITIES.indexOf(t.priority) >= 0 ? t.priority : 'P2',
-        due: typeof t.due === 'string' && parseDue(t.due) ? t.due : null,
+        due,
+        end,
+        note: typeof t.note === 'string' ? t.note.slice(0, 500) : '',
         doneAt: typeof t.doneAt === 'number' ? t.doneAt : null,
         createdAt: typeof t.createdAt === 'number' ? t.createdAt : Date.now()
       };
@@ -1116,7 +1183,7 @@
       d.setHours(d.getHours() + 1);
       return dateStr(d) + ' ' + timeStr(d);
     }
-    const composer = { status: 'todo', priority: 'P2', due: defaultDue(), zone: 'work' };
+    const composer = { status: 'todo', priority: 'P2', due: defaultDue(), end: '', note: '', zone: 'work' };
 
     /* ---------- 侧边栏 ---------- */
     function buildSubnavs() {
@@ -1194,7 +1261,7 @@
       } else {
         const d = parseDue(t.due);
         overdue = !!d && t.status !== 'reject' && dayDiff(d) < 0;
-        meta = '<span class="card-date' + (overdue ? ' overdue' : '') + '">' + esc(fmtDue(t.due)) + '</span>';
+        meta = '<span class="card-date' + (overdue ? ' overdue' : '') + '">' + esc(fmtDue(t.due, endHMOf(t))) + '</span>';
       }
       return '<article class="card st-' + t.status + (t.status === 'done' ? ' is-done' : '') + '" data-id="' + esc(t.id) + '" draggable="true">' +
         '<button type="button" class="check-btn" data-act="move" data-id="' + esc(t.id) + '" aria-label="' + st.action + '" title="' + st.action + '">' + ICONS[t.status] + '</button>' +
@@ -1205,6 +1272,7 @@
             (WIDGET && wmode === 'list' && wsort === 'time' && t.status !== 'todo' && t.status !== 'done' && t.status !== 'reject' ? '<span class="card-zone">' + st.zh + '</span>' : '') +
             '<span class="prio prio-' + t.priority + '">' + t.priority + '</span>' +
           '</div>' +
+          (t.note ? '<div class="card-note">' + ICONS.note + '<span>' + esc(t.note) + '</span></div>' : '') +
         '</div>' +
         '<button type="button" class="act-btn" data-act="move" data-id="' + esc(t.id) + '">' + st.action + '</button>' +
         '<button type="button" class="dots-btn" data-act="menu" data-id="' + esc(t.id) + '" aria-label="更多操作">' + ICONS.dots + '</button>' +
@@ -1220,7 +1288,7 @@
 
       const isStats = view === 'stats';
       const isSched = view === 'schedule';
-      document.getElementById('composer').hidden = isStats || isSched;
+      document.getElementById('composer').hidden = isStats || isSched || view === 'archive';
       document.getElementById('board-wrap').hidden = isStats || isSched;
       document.getElementById('stats').hidden = !isStats;
       document.getElementById('sched').hidden = !isSched;
@@ -1331,8 +1399,10 @@
           '<div class="card-meta">' +
             '<span class="card-zone">' + (t.zone === 'life' ? '生活' : '工作') + '</span>' +
             (!done && t.status !== 'todo' ? '<span class="card-zone">' + st.zh + '</span>' : '') +
+            (endHMOf(t) ? '<span class="card-zone">至 ' + esc(t.end) + '</span>' : '') +
             '<span class="prio prio-' + t.priority + '">' + t.priority + '</span>' +
           '</div>' +
+          (t.note ? '<div class="card-note">' + ICONS.note + '<span>' + esc(t.note) + '</span></div>' : '') +
         '</div>' +
         '<button type="button" class="dots-btn" data-act="menu" data-id="' + esc(t.id) + '" aria-label="更多操作">' + ICONS.dots + '</button>' +
       '</article>';
@@ -1509,6 +1579,8 @@
     /* ---------- 顶部添加区 ---------- */
     const composerDate = document.getElementById('composer-date');
     const composerTime = document.getElementById('composer-time');
+    const composerEnd = document.getElementById('composer-end');
+    const composerNote = document.getElementById('composer-note');
 
     function updateComposerDue() {
       const dd = composerDate.value;
@@ -1517,30 +1589,43 @@
       } else {
         composer.due = dd + ' ' + (composerTime.value || '09:00');
       }
+      composer.end = composerEnd.value;
       syncComposerUI();
+    }
+    function syncNoteUI() {
+      const noteLabel = document.getElementById('note-label');
+      if (!noteLabel) return;
+      const n = composer.note.trim();
+      noteLabel.textContent = n ? '备注 · ' + (n.length > 5 ? n.slice(0, 5) + '…' : n) : '备注';
+      document.getElementById('note-btn').classList.toggle('has', !!n);
     }
     function syncComposerUI() {
       const sbtn = document.getElementById('status-btn');
       sbtn.dataset.status = composer.status;
       sbtn.querySelector('.pill-txt').textContent = STATUSES[composer.status].zh;
 
+      const d = parseDue(composer.due);
+      composerDate.value = d ? dateStr(d) : '';
+      composerTime.value = d ? timeStr(d) : '';
+      composerEnd.value = composer.end;
+      const endOk = d ? validEnd(timeStr(d), composer.end) : null;
+      composerEnd.classList.toggle('invalid', !!(d && composer.end && !endOk));
+      composerEnd.title = d && composer.end && !endOk ? '结束时间要晚于开始时间' : '';
+
       const dateLabel = document.getElementById('date-label');
-      dateLabel.textContent = composer.due ? fmtShortDue(composer.due) : '到期';
-      document.getElementById('date-btn').classList.toggle('is-empty', !composer.due);
+      dateLabel.textContent = d ? fmtShortDue(composer.due, endOk) : '到期';
+      document.getElementById('date-btn').classList.toggle('is-empty', !d);
 
       document.getElementById('prio-label').textContent = composer.priority;
       const zl = document.getElementById('zone-label');
       if (zl) zl.textContent = ZONE_NAMES[composer.zone];
+      syncNoteUI();
 
       document.querySelectorAll('#status-pop .pop-item').forEach(b => b.classList.toggle('sel', b.dataset.status === composer.status));
       document.querySelectorAll('#prio-pop .pop-item').forEach(b => b.classList.toggle('sel', b.dataset.prio === composer.priority));
-
-      const d = parseDue(composer.due);
-      composerDate.value = d ? dateStr(d) : '';
-      composerTime.value = d ? timeStr(d) : '';
     }
 
-    const popMap = { 'status-btn': 'status-pop', 'date-btn': 'date-pop', 'prio-btn': 'prio-pop' };
+    const popMap = { 'status-btn': 'status-pop', 'date-btn': 'date-pop', 'prio-btn': 'prio-pop', 'note-btn': 'note-pop' };
     function closePops() {
       Object.values(popMap).forEach(id => {
         const p = document.getElementById(id);
@@ -1594,12 +1679,26 @@
       }
       if (e.target.closest('#clear-date')) {
         composerDate.value = '';
+        composer.end = '';
+        composerEnd.value = '';
         updateComposerDue();
         closePops();
       }
     });
     composerDate.addEventListener('input', updateComposerDue);
     composerTime.addEventListener('input', updateComposerDue);
+    composerEnd.addEventListener('input', updateComposerDue);
+    composerNote.addEventListener('input', () => {
+      composer.note = composerNote.value;
+      syncNoteUI();
+    });
+    document.getElementById('note-pop').addEventListener('click', e => {
+      if (e.target.closest('#clear-note')) {
+        composer.note = '';
+        composerNote.value = '';
+        syncNoteUI();
+      }
+    });
 
     /* ---------- 侧栏「桌面小窗」入口菜单 ---------- */
     const widgetBtn = document.getElementById('widget-btn');
@@ -1649,6 +1748,7 @@
       let zone = 'work';
       if (WIDGET) zone = composer.zone;
       else if (view === 'life') zone = 'life';
+      const dueDate = parseDue(composer.due);
       const t = {
         id: uid('t'),
         title,
@@ -1656,12 +1756,21 @@
         status: composer.status,
         priority: composer.priority,
         due: composer.due,
+        end: dueDate ? validEnd(timeStr(dueDate), composer.end) : null,
+        note: WIDGET ? '' : composer.note.trim(),
         doneAt: composer.status === 'done' ? Date.now() : null,
         createdAt: Date.now()
       };
       tasks.push(t);
       saveTasks();
       input.value = '';
+      if (!WIDGET) {
+        composer.end = '';
+        composer.note = '';
+        composerEnd.value = '';
+        composerNote.value = '';
+        syncComposerUI();
+      }
       if (!WIDGET && !isVisibleInView(t, view)) view = zone;
       render();
       input.focus();
@@ -1700,38 +1809,43 @@
       const now = new Date();
       const todayKey = dateStr(now);
       const nowMin = now.getHours() * 60 + now.getMinutes();
+      const blockMin = Math.round((SC_HOUR_H - 4) * 60 / SC_HOUR_H);
       const dayMap = {};
-      let minMin = 7 * 60, maxMin = 22 * 60;
+      let minMin = 7 * 60, maxEndMin = 22 * 60;
       dayKeys.forEach(k => {
         dayMap[k] = scTasksOnDay(k, scState.sfilter).map(t => {
           const d = parseDue(t.due);
           const m = d.getHours() * 60 + d.getMinutes();
+          const eMin = endMinOf(t);
+          // 有结束时间就按真实时长画，否则用默认色块高度
+          const hPx = eMin !== null ? Math.max(26, Math.round((eMin - m) * SC_HOUR_H / 60) - 4) : SC_HOUR_H - 4;
+          const occEnd = Math.max(eMin !== null ? eMin : 0, m + Math.round(hPx * 60 / SC_HOUR_H));
           if (m < minMin) minMin = m;
-          if (m > maxMin) maxMin = m;
-          return { t, startMin: m, time: timeStr(d) };
+          if (occEnd > maxEndMin) maxEndMin = occEnd;
+          const hmEnd = t.end && validEnd(timeStr(d), t.end);
+          return { t, startMin: m, occEnd, hPx, time: timeStr(d) + (hmEnd ? '–' + hmEnd : '') };
         });
       });
       const startHour = Math.max(0, Math.floor(minMin / 60));
-      const endHour = Math.min(24, Math.max(23, Math.ceil((maxMin + 60) / 60)));
+      const endHour = Math.min(24, Math.max(23, Math.ceil(maxEndMin / 60)));
       const totalH = (endHour - startHour) * SC_HOUR_H;
       const heads = [], cols = [];
       let weekCount = 0;
       dayKeys.forEach(k => {
         const list = dayMap[k];
         weekCount += list.length;
-        // 同一时段的任务分列并排（占用时长与色块高度一致）
-        const blockMin = Math.round((SC_HOUR_H - 4) * 60 / SC_HOUR_H);
+        // 同一时段的任务分列并排
         let i = 0;
         while (i < list.length) {
-          let j = i, end = list[i].startMin + blockMin;
+          let j = i, end = list[i].occEnd;
           const laneEnds = [];
           while (j < list.length && list[j].startMin < end) {
             const e = list[j];
             let lane = 0;
             while (lane < laneEnds.length && laneEnds[lane] > e.startMin) lane++;
-            if (lane === laneEnds.length) laneEnds.push(e.startMin + blockMin); else laneEnds[lane] = e.startMin + blockMin;
+            if (lane === laneEnds.length) laneEnds.push(e.occEnd); else laneEnds[lane] = e.occEnd;
             e.lane = lane;
-            end = Math.max(end, e.startMin + blockMin);
+            end = Math.max(end, e.occEnd);
             j++;
           }
           const n = laneEnds.length;
@@ -1742,9 +1856,12 @@
           const t = e.t;
           const top = Math.round((e.startMin - startHour * 60) * SC_HOUR_H / 60) + 1;
           const w = 100 / e.lanes, left = e.lane * w;
-          return '<button type="button" class="sc-ev st-' + t.status + (t.status === 'done' ? ' is-done' : '') + (e.lanes > 1 && !single ? ' narrow' : '') + '" data-sev="' + esc(t.id) + '" title="' + esc(t.title + ' · ' + e.time) + '" style="top:' + top + 'px;height:' + (SC_HOUR_H - 4) + 'px;left:calc(' + left.toFixed(2) + '% + 2px);width:calc(' + w.toFixed(2) + '% - 4px)">' +
+          const narrow = e.lanes > 1 && !single;
+          const tall = e.hPx >= 66;
+          return '<button type="button" class="sc-ev st-' + t.status + (t.status === 'done' ? ' is-done' : '') + (narrow ? ' narrow' : '') + (tall ? ' tall' : '') + '" data-sev="' + esc(t.id) + '" title="' + esc(t.title + ' · ' + e.time + (t.note ? ' · ' + t.note : '')) + '" style="top:' + top + 'px;height:' + e.hPx + 'px;left:calc(' + left.toFixed(2) + '% + 2px);width:calc(' + w.toFixed(2) + '% - 4px)">' +
             '<span class="sc-ev-title">' + esc(t.title) + '</span>' +
             '<span class="sc-ev-time">' + e.time + '</span>' +
+            (!narrow && tall && t.note ? '<span class="sc-ev-note">' + esc(t.note) + '</span>' : '') +
           '</button>';
         }).join('');
         const d = parseDayKey(k);
@@ -1947,9 +2064,22 @@
       const d = parseDue(t.due);
       document.getElementById('edit-date').value = d ? dateStr(d) : '';
       document.getElementById('edit-time').value = d ? timeStr(d) : '';
+      document.getElementById('edit-end').value = t.end || '';
+      document.getElementById('edit-note').value = t.note || '';
+      syncEditEnd();
       editOverlay.hidden = false;
       document.getElementById('edit-title').focus();
     }
+    function syncEditEnd() {
+      const el = document.getElementById('edit-end');
+      const dd = document.getElementById('edit-date').value;
+      const s = document.getElementById('edit-time').value;
+      const e = el.value;
+      const bad = !!(dd && s && e && !validEnd(s, e));
+      el.classList.toggle('invalid', bad);
+      el.title = bad ? '结束时间要晚于开始时间' : '';
+    }
+    ['edit-date', 'edit-time', 'edit-end'].forEach(id => document.getElementById(id).addEventListener('input', syncEditEnd));
     function closeEdit() {
       editingId = null;
       editOverlay.hidden = true;
@@ -1974,7 +2104,10 @@
       }
       const dd = document.getElementById('edit-date').value;
       const tt = document.getElementById('edit-time').value || '09:00';
+      const ee = document.getElementById('edit-end').value;
       t.due = dd ? dd + ' ' + tt : null;
+      t.end = t.due ? validEnd(tt, ee) : null;
+      t.note = document.getElementById('edit-note').value.trim();
       t.priority = PRIORITIES.indexOf(document.getElementById('edit-prio').value) >= 0 ? document.getElementById('edit-prio').value : 'P2';
       saveTasks();
       closeEdit();
