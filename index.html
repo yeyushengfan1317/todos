@@ -629,7 +629,7 @@
     .sc-axis span:first-child { transform: none; top: 3px !important; }
     .sc-col {
       position: relative; background-color: transparent;
-      background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--hh, 48px) - 1px), var(--line-soft) calc(var(--hh, 48px) - 1px), var(--line-soft) var(--hh, 48px));
+      background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--hh, 64px) - 1px), var(--line-soft) calc(var(--hh, 64px) - 1px), var(--line-soft) var(--hh, 64px));
     }
     .sc-col + .sc-col { border-left: 1px solid var(--line-soft); }
     .sc-col.today { background-color: color-mix(in srgb, var(--accent) 8%, transparent); }
@@ -1327,21 +1327,16 @@
       document.getElementById('board-wrap').hidden = false;
       document.getElementById('stats').hidden = true;
       const tabs = document.getElementById('w-tabs');
-      if (tabs) tabs.hidden = isSched;
+      if (tabs) {
+        tabs.hidden = false;
+        tabs.querySelectorAll('.w-tab').forEach(b => b.classList.toggle('active', b.dataset.wview === (isSched ? 'schedule' : wview)));
+      }
       const sortBtn = document.getElementById('w-sort');
       if (sortBtn) {
         sortBtn.hidden = isSched;
         sortBtn.textContent = wsort === 'time' ? '按时间' : '按状态';
         sortBtn.title = wsort === 'time' ? '当前按到期时间排序，点击切换为按状态分组' : '当前按状态分组，点击切换为按时间排序';
         sortBtn.setAttribute('aria-label', sortBtn.title);
-      }
-      const modeBtn = document.getElementById('w-mode');
-      if (modeBtn) {
-        const label = isSched ? '切换到待办列表' : '切换到日程表';
-        modeBtn.title = label;
-        modeBtn.setAttribute('aria-label', label);
-        const mic = document.getElementById('w-mode-ic');
-        if (mic) mic.innerHTML = isSched ? ICONS.list : ICONS.cal;
       }
       if (isSched) { renderWidgetSchedule(); return; }
 
@@ -1381,7 +1376,6 @@
       document.getElementById('board').innerHTML = html || '<div class="board-empty">' + emptyText + '</div>';
       if (note) document.getElementById('board').insertAdjacentHTML('beforeend', note);
 
-      document.querySelectorAll('#w-tabs .w-tab').forEach(b => b.classList.toggle('active', b.dataset.wview === wview));
       syncComposerUI();
     }
 
@@ -1777,7 +1771,8 @@
     });
 
     /* ---------- 日程页（日 / 周 / 月 / 年） ---------- */
-    const SC_HOUR_H = 48;
+    const SC_HOUR_H = 64;
+    const SC_EV_MIN_H = 40;
     const scState = { sview: 'week', sfilter: 'all', sAnchor: dateStr(new Date()) };
     const SC_WK = ['一', '二', '三', '四', '五', '六', '日'];
     function parseDayKey(k) { const p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
@@ -1818,7 +1813,7 @@
           const m = d.getHours() * 60 + d.getMinutes();
           const eMin = endMinOf(t);
           // 有结束时间就按真实时长画，否则用默认色块高度
-          const hPx = eMin !== null ? Math.max(26, Math.round((eMin - m) * SC_HOUR_H / 60) - 4) : SC_HOUR_H - 4;
+          const hPx = eMin !== null ? Math.max(SC_EV_MIN_H, Math.round((eMin - m) * SC_HOUR_H / 60) - 4) : SC_HOUR_H - 4;
           const occEnd = Math.max(eMin !== null ? eMin : 0, m + Math.round(hPx * 60 / SC_HOUR_H));
           if (m < minMin) minMin = m;
           if (occEnd > maxEndMin) maxEndMin = occEnd;
@@ -1857,7 +1852,7 @@
           const top = Math.round((e.startMin - startHour * 60) * SC_HOUR_H / 60) + 1;
           const w = 100 / e.lanes, left = e.lane * w;
           const narrow = e.lanes > 1 && !single;
-          const tall = e.hPx >= 66;
+          const tall = e.hPx >= 72;
           return '<button type="button" class="sc-ev st-' + t.status + (t.status === 'done' ? ' is-done' : '') + (narrow ? ' narrow' : '') + (tall ? ' tall' : '') + '" data-sev="' + esc(t.id) + '" title="' + esc(t.title + ' · ' + e.time + (t.note ? ' · ' + t.note : '')) + '" style="top:' + top + 'px;height:' + e.hPx + 'px;left:calc(' + left.toFixed(2) + '% + 2px);width:calc(' + w.toFixed(2) + '% - 4px)">' +
             '<span class="sc-ev-title">' + esc(t.title) + '</span>' +
             '<span class="sc-ev-time">' + e.time + '</span>' +
@@ -2191,31 +2186,35 @@
         '<div class="w-tabs" id="w-tabs">' +
           '<button type="button" class="w-tab" data-wview="all">全部</button>' +
           '<button type="button" class="w-tab" data-wview="today">今日</button>' +
+          '<button type="button" class="w-tab" data-wview="schedule">日程</button>' +
         '</div>' +
         '<button type="button" class="w-sort" id="w-sort" title="切换排序：按时间 / 按状态">按时间</button>' +
-        '<button type="button" class="w-theme" id="w-mode" aria-label="切换列表/日程" title="切换到日程表"><span id="w-mode-ic"></span></button>' +
         '<button type="button" class="w-theme" id="w-theme" aria-label="切换深浅色" title="切换深浅色"><span id="w-theme-ic"></span></button>';
       bar.querySelector('.w-logo').src = document.querySelector('.brand-logo').src;
       topbar.insertBefore(bar, topbar.firstChild);
       bar.querySelector('#w-tabs').addEventListener('click', e => {
         const b = e.target.closest('[data-wview]');
-        if (!b || b.dataset.wview === wview) return;
-        wview = b.dataset.wview;
+        if (!b) return;
+        const v = b.dataset.wview;
+        if (v === 'schedule') {
+          if (wmode === 'schedule') return;
+          wmode = 'schedule';
+        } else {
+          if (wmode !== 'schedule' && wview === v) return;
+          wmode = 'list';
+          wview = v;
+        }
+        try {
+          const u = new URL(location.href);
+          if (wmode === 'schedule') u.searchParams.set('mode', 'schedule'); else u.searchParams.delete('mode');
+          history.replaceState(null, '', u.toString());
+        } catch (err) { /* 忽略 */ }
         render();
       });
       bar.querySelector('#w-theme').addEventListener('click', toggleTheme);
       bar.querySelector('#w-sort').addEventListener('click', () => {
         wsort = wsort === 'time' ? 'status' : 'time';
         try { localStorage.setItem('todos-widget-sort', wsort); } catch (err) { /* 忽略 */ }
-        render();
-      });
-      bar.querySelector('#w-mode').addEventListener('click', () => {
-        wmode = wmode === 'schedule' ? 'list' : 'schedule';
-        try {
-          const u = new URL(location.href);
-          if (wmode === 'schedule') u.searchParams.set('mode', 'schedule'); else u.searchParams.delete('mode');
-          history.replaceState(null, '', u.toString());
-        } catch (err) { /* 忽略 */ }
         render();
       });
 
