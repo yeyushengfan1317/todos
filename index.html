@@ -208,7 +208,7 @@
     .pop-item .en { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: auto; }
     .pop-prio { display: flex; flex-direction: column; gap: 2px; width: 168px; }
     .pop-prio .pop-item { gap: 10px; }
-    .pop-date { width: 256px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .pop-date { width: 292px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
     .chips { display: flex; gap: 6px; flex-wrap: wrap; }
     .chip {
       height: 28px; padding: 0 11px; border-radius: 8px;
@@ -217,7 +217,7 @@
     }
     .chip:hover { background: var(--menu-hover); color: var(--text); }
     .field-row { display: flex; gap: 8px; }
-    .field-row label { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
+    .field-row label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
     .field-row input, .modal input, .modal select {
       width: 100%; height: 36px; padding: 0 10px; border-radius: 9px;
       border: 1px solid var(--line); background: var(--input-bg); color: var(--text);
@@ -344,10 +344,12 @@
     .overlay {
       position: fixed; inset: 0; z-index: 80;
       background: rgba(12, 22, 34, 0.36); backdrop-filter: blur(3px);
-      display: flex; align-items: center; justify-content: center; padding: 16px;
+      display: flex; align-items: flex-start; justify-content: center; padding: 16px;
+      overflow-y: auto; overscroll-behavior: contain;
     }
     html[data-theme="dark"] .overlay { background: rgba(0, 0, 0, 0.55); }
     .modal {
+      margin: auto;
       width: min(460px, 100%); background: var(--surface);
       border: 1px solid var(--line); border-radius: 18px;
       box-shadow: var(--pop-shadow); padding: 22px 22px 18px;
@@ -842,11 +844,12 @@
                   <button type="button" class="chip" data-dayoff="2">后天</button>
                 </div>
                 <div class="field-row">
-                  <label>日期<input type="date" id="composer-date"></label>
+                  <label>开始日期<input type="date" id="composer-date"></label>
+                  <label>开始时间<input type="time" id="composer-time"></label>
                 </div>
                 <div class="field-row">
-                  <label>开始<input type="time" id="composer-time"></label>
-                  <label>结束（可选）<input type="time" id="composer-end"></label>
+                  <label>结束日期<input type="date" id="composer-end-date"></label>
+                  <label>结束时间（可选）<input type="time" id="composer-end"></label>
                 </div>
                 <button type="button" class="link-btn" id="clear-date">不设时间</button>
               </div>
@@ -930,8 +933,9 @@
             <option value="reject">不做 Reject</option>
           </select>
         </label>
-        <label>日期<input type="date" id="edit-date"></label>
+        <label>开始日期<input type="date" id="edit-date"></label>
         <label>开始时间<input type="time" id="edit-time"></label>
+        <label>结束日期<input type="date" id="edit-end-date"></label>
         <label>结束时间<input type="time" id="edit-end"></label>
         <label>优先级
           <select id="edit-prio">
@@ -1012,28 +1016,30 @@
       if (!m) return null;
       return new Date(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 9, m[5] ? +m[5] : 0);
     }
-    function parseHM(s) {
-      const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || ''));
-      if (!m) return null;
-      const v = (+m[1]) * 60 + (+m[2]);
-      return v >= 0 && v <= 1440 ? v : null;
+    function fmtWhen(d) { return dateStr(d) + ' ' + timeStr(d); }
+    // 统一结束时间为 'YYYY-MM-DD HH:MM'；兼容旧的 'HH:MM'（按开始当天算），必须晚于开始
+    function normEnd(startDue, rawEnd) {
+      const s = parseDue(startDue);
+      if (!s || typeof rawEnd !== 'string') return null;
+      let e = null;
+      const hm = /^(\d{1,2}):(\d{2})$/.exec(rawEnd);
+      if (hm) {
+        const h = +hm[1], mi = +hm[2];
+        if (h <= 24 && mi < 60) e = new Date(s.getFullYear(), s.getMonth(), s.getDate(), h, mi);
+      } else {
+        const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$/.exec(rawEnd);
+        if (m) e = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+        if (e && fmtWhen(e) !== rawEnd.replace('T', ' ')) e = null;
+      }
+      if (!e || isNaN(e.getTime()) || e.getTime() <= s.getTime()) return null;
+      return fmtWhen(e);
     }
-    function validEnd(startHM, endHM) {
-      const s = parseHM(startHM), e = parseHM(endHM);
-      return e !== null && s !== null && e > s ? endHM : null;
+    function endDateOf(t) {
+      const s = parseDue(t.due);
+      const e = parseDue(t.end);
+      return s && e && e.getTime() > s.getTime() ? e : null;
     }
-    // 结束时间（分钟数，晚于开始时间才算数）
-    function endMinOf(t) {
-      const d = parseDue(t.due);
-      const e = parseHM(t.end);
-      if (!d || e === null) return null;
-      const s = d.getHours() * 60 + d.getMinutes();
-      return e > s && e <= 1440 ? e : null;
-    }
-    function endHMOf(t) {
-      const e = endMinOf(t);
-      return e === null ? null : pad(Math.floor(e / 60)) + ':' + pad(e % 60);
-    }
+    function endStrOf(t) { return endDateOf(t) ? t.end : null; }
     function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
     function dayDiff(d) { return Math.round((startOfDay(d) - startOfDay(new Date())) / 86400000); }
     function relDay(n) {
@@ -1043,15 +1049,28 @@
       if (n === -1) return '昨天';
       return n > 2 ? n + ' 天后' : (-n) + ' 天前';
     }
-    function fmtShortDue(s, endHM) {
+    function fmtRange(s, endStr) {
       const d = parseDue(s);
       if (!d) return '到期';
-      return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + timeStr(d) + (endHM ? '–' + endHM : '');
+      const base = (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + timeStr(d);
+      const e = endStr ? parseDue(endStr) : null;
+      if (!e || e <= d) return base;
+      if (dateStr(e) === dateStr(d)) return base + '–' + timeStr(e);
+      return base + ' – ' + (e.getMonth() + 1) + '月' + e.getDate() + '日 ' + timeStr(e);
     }
-    function fmtDue(s, endHM) {
+    // 紧凑的结束点：同日只显示时间，跨日显示「M月D日 HH:MM」
+    function fmtEndPoint(startStr, endStr) {
+      const d = parseDue(startStr), e = endStr ? parseDue(endStr) : null;
+      if (!d || !e || e <= d) return '';
+      return dateStr(e) === dateStr(d) ? timeStr(e) : (e.getMonth() + 1) + '月' + e.getDate() + '日 ' + timeStr(e);
+    }
+    function fmtShortDue(s, endStr) {
+      return parseDue(s) ? fmtRange(s, endStr) : '到期';
+    }
+    function fmtDue(s, endStr) {
       const d = parseDue(s);
       if (!d) return '未设置时间';
-      return fmtShortDue(s, endHM) + ' · ' + relDay(dayDiff(d));
+      return fmtRange(s, endStr) + ' · ' + relDay(dayDiff(d));
     }
     function fmtDone(ts) {
       const d = new Date(ts);
@@ -1078,15 +1097,15 @@
       });
 
       return [
-        mk('定稿第二版主视觉', 'work', 'todo', 'P2', at(1, 15, 30), null, '17:00', '带上第二版配色和三套字体方案'),
+        mk('定稿第二版主视觉', 'work', 'todo', 'P2', at(1, 15, 30), null, at(1, 17, 0), '带上第二版配色和三套字体方案'),
         mk('复查移动端首屏加载', 'work', 'todo', 'P1', at(3, 10, 20)),
         mk('校对推送文案', 'work', 'todo', 'P2', at(2, 16, 40)),
         mk('确认二轮推广排期', 'work', 'todo', 'P1', at(4, 14, 15)),
-        mk('联调首页推荐接口', 'work', 'doing', 'P0', at(0, 11, 30), null, '13:00', '联调前先确认灰度环境'),
+        mk('联调首页推荐接口', 'work', 'doing', 'P0', at(0, 11, 30), null, at(0, 13, 0), '联调前先确认灰度环境'),
         mk('跟进内测反馈', 'work', 'doing', 'P1', at(1, 10, 0)),
         mk('对比两版注册按钮的点击率', 'work', 'doing', 'P2', at(7, 17, 30)),
-        mk('剪辑上线预告', 'work', 'doing', 'P2', at(3, 18, 20), null, '20:00', '导出 1080p，封面用第三版'),
-        mk('走查首页交互', 'work', 'done', 'P1', at(0, 9, 42), doneStamp(0, 9, 42), '10:30'),
+        mk('剪辑上线预告', 'work', 'doing', 'P2', at(3, 18, 20), null, at(3, 20, 0), '导出 1080p，封面用第三版'),
+        mk('走查首页交互', 'work', 'done', 'P1', at(0, 9, 42), doneStamp(0, 9, 42), at(0, 10, 30)),
         mk('更新产品截图', 'work', 'done', 'P2', at(0, 8, 50), doneStamp(0, 8, 50)),
         mk('确认灰度名单', 'work', 'done', 'P0', at(-1, 17, 35), doneStamp(-1, 17, 35)),
         mk('补齐埋点文档', 'work', 'done', 'P2', at(-2, 16, 28), doneStamp(-2, 16, 28)),
@@ -1096,10 +1115,10 @@
         mk('制作英文版预告', 'work', 'onhold', 'P3', at(2, 15, 10)),
         mk('第二轮投放测试', 'work', 'onhold', 'P2', at(4, 11, 45)),
         mk('首页自动播放视频改版', 'work', 'reject', 'P3', at(5, 10, 0)),
-        mk('去图书馆还《长安的荔枝》', 'life', 'todo', 'P1', at(2, 12, 45), null, '13:30', '顺便续借《置身事内》'),
+        mk('去图书馆还《长安的荔枝》', 'life', 'todo', 'P1', at(2, 12, 45), null, at(2, 13, 30), '顺便续借《置身事内》'),
         mk('订下周的羽毛球场', 'life', 'todo', 'P2', at(5, 9, 0)),
         mk('给胶片相机买电池', 'life', 'todo', 'P3', at(6, 16, 30)),
-        mk('晚场电影《星际穿越》', 'life', 'doing', 'P1', at(0, 20, 30), null, '23:00', '提前 20 分钟到影院取票'),
+        mk('晚场电影《星际穿越》', 'life', 'doing', 'P1', at(0, 20, 30), null, at(0, 23, 0), '提前 20 分钟到影院取票'),
         mk('整理旅行照片', 'life', 'doing', 'P3', at(6, 21, 0)),
         mk('剪一支周末短片', 'life', 'doing', 'P2', at(7, 19, 40)),
         mk('买两张晚场电影票', 'life', 'done', 'P1', at(0, 10, 3), doneStamp(0, 10, 3)),
@@ -1114,9 +1133,7 @@
 
     function normalizeTask(t) {
       const due = typeof t.due === 'string' && parseDue(t.due) ? t.due : null;
-      const d = parseDue(due);
-      let end = typeof t.end === 'string' && parseHM(t.end) !== null ? t.end : null;
-      if (!d || !end || !validEnd(timeStr(d), end)) end = null;
+      const end = due ? normEnd(due, t.end) : null;
       return {
         id: typeof t.id === 'string' ? t.id : uid('t'),
         title: String(t.title),
@@ -1261,7 +1278,7 @@
       } else {
         const d = parseDue(t.due);
         overdue = !!d && t.status !== 'reject' && dayDiff(d) < 0;
-        meta = '<span class="card-date' + (overdue ? ' overdue' : '') + '">' + esc(fmtDue(t.due, endHMOf(t))) + '</span>';
+        meta = '<span class="card-date' + (overdue ? ' overdue' : '') + '">' + esc(fmtDue(t.due, endStrOf(t))) + '</span>';
       }
       return '<article class="card st-' + t.status + (t.status === 'done' ? ' is-done' : '') + '" data-id="' + esc(t.id) + '" draggable="true">' +
         '<button type="button" class="check-btn" data-act="move" data-id="' + esc(t.id) + '" aria-label="' + st.action + '" title="' + st.action + '">' + ICONS[t.status] + '</button>' +
@@ -1385,6 +1402,7 @@
       const d = parseDue(t.due);
       const done = t.status === 'done';
       const overdue = !done && dayDiff(d) < 0;
+      const endPt = endDateOf(t) ? fmtEndPoint(t.due, t.end) : '';
       return '<article class="card s-card st-' + t.status + (done ? ' is-done' : '') + '" data-id="' + esc(t.id) + '">' +
         '<span class="s-time' + (overdue ? ' overdue' : '') + '">' + timeStr(d) + '</span>' +
         '<button type="button" class="check-btn" data-act="move" data-id="' + esc(t.id) + '" aria-label="' + st.action + '" title="' + st.action + '">' + ICONS[t.status] + '</button>' +
@@ -1393,7 +1411,7 @@
           '<div class="card-meta">' +
             '<span class="card-zone">' + (t.zone === 'life' ? '生活' : '工作') + '</span>' +
             (!done && t.status !== 'todo' ? '<span class="card-zone">' + st.zh + '</span>' : '') +
-            (endHMOf(t) ? '<span class="card-zone">至 ' + esc(t.end) + '</span>' : '') +
+            (endPt ? '<span class="card-zone">至 ' + esc(endPt) + '</span>' : '') +
             '<span class="prio prio-' + t.priority + '">' + t.priority + '</span>' +
           '</div>' +
           (t.note ? '<div class="card-note">' + ICONS.note + '<span>' + esc(t.note) + '</span></div>' : '') +
@@ -1573,17 +1591,26 @@
     /* ---------- 顶部添加区 ---------- */
     const composerDate = document.getElementById('composer-date');
     const composerTime = document.getElementById('composer-time');
+    const composerEndDate = document.getElementById('composer-end-date');
     const composerEnd = document.getElementById('composer-end');
     const composerNote = document.getElementById('composer-note');
 
-    function updateComposerDue() {
+    // changed: 'start-date' | 'start-time' | 'end-date' | 'end-time'
+    function updateComposerDue(changed) {
+      const prevStartDate = composer.due ? composer.due.slice(0, 10) : '';
       const dd = composerDate.value;
-      if (!dd) {
-        composer.due = null;
-      } else {
-        composer.due = dd + ' ' + (composerTime.value || '09:00');
-      }
-      composer.end = composerEnd.value;
+      composer.due = dd ? dd + ' ' + (composerTime.value || '09:00') : null;
+
+      let ed = composerEndDate.value;
+      let et = composerEnd.value;
+      if (!dd) { ed = ''; et = ''; }
+      else if (changed === 'start-date' && ed && prevStartDate && ed === prevStartDate) ed = dd;
+      else if (changed === 'end-time' && et && !ed) ed = dd;
+      else if (changed === 'end-time' && !et) ed = '';
+      else if (changed === 'end-date' && !ed) et = '';
+      composerEndDate.value = ed;
+      composerEnd.value = et;
+      composer.end = ed && et ? ed + ' ' + et : '';
       syncComposerUI();
     }
     function syncNoteUI() {
@@ -1601,10 +1628,16 @@
       const d = parseDue(composer.due);
       composerDate.value = d ? dateStr(d) : '';
       composerTime.value = d ? timeStr(d) : '';
-      composerEnd.value = composer.end;
-      const endOk = d ? validEnd(timeStr(d), composer.end) : null;
-      composerEnd.classList.toggle('invalid', !!(d && composer.end && !endOk));
-      composerEnd.title = d && composer.end && !endOk ? '结束时间要晚于开始时间' : '';
+      const ce = parseDue(composer.end);
+      composerEndDate.value = ce ? dateStr(ce) : '';
+      composerEnd.value = ce ? timeStr(ce) : '';
+      composerEndDate.min = d ? dateStr(d) : '';
+      const endOk = d && ce && ce > d ? composer.end : null;
+      const endBad = !!(d && composer.end && !endOk);
+      composerEnd.classList.toggle('invalid', endBad);
+      composerEndDate.classList.toggle('invalid', endBad);
+      composerEnd.title = endBad ? '结束时间要晚于开始时间' : '';
+      composerEndDate.title = endBad ? '结束时间要晚于开始时间' : '';
 
       const dateLabel = document.getElementById('date-label');
       dateLabel.textContent = d ? fmtShortDue(composer.due, endOk) : '到期';
@@ -1668,20 +1701,22 @@
         d.setDate(d.getDate() + Number(chip.dataset.dayoff));
         composerDate.value = dateStr(d);
         if (!composerTime.value) composerTime.value = '09:00';
-        updateComposerDue();
+        updateComposerDue('start-date');
         return;
       }
       if (e.target.closest('#clear-date')) {
         composerDate.value = '';
-        composer.end = '';
+        composerTime.value = '';
+        composerEndDate.value = '';
         composerEnd.value = '';
         updateComposerDue();
         closePops();
       }
     });
-    composerDate.addEventListener('input', updateComposerDue);
-    composerTime.addEventListener('input', updateComposerDue);
-    composerEnd.addEventListener('input', updateComposerDue);
+    composerDate.addEventListener('input', () => updateComposerDue('start-date'));
+    composerTime.addEventListener('input', () => updateComposerDue('start-time'));
+    composerEndDate.addEventListener('input', () => updateComposerDue('end-date'));
+    composerEnd.addEventListener('input', () => updateComposerDue('end-time'));
     composerNote.addEventListener('input', () => {
       composer.note = composerNote.value;
       syncNoteUI();
@@ -1750,7 +1785,7 @@
         status: composer.status,
         priority: composer.priority,
         due: composer.due,
-        end: dueDate ? validEnd(timeStr(dueDate), composer.end) : null,
+        end: dueDate ? normEnd(composer.due, composer.end) : null,
         note: WIDGET ? '' : composer.note.trim(),
         doneAt: composer.status === 'done' ? Date.now() : null,
         createdAt: Date.now()
@@ -1761,6 +1796,7 @@
       if (!WIDGET) {
         composer.end = '';
         composer.note = '';
+        composerEndDate.value = '';
         composerEnd.value = '';
         composerNote.value = '';
         syncComposerUI();
@@ -1799,27 +1835,58 @@
       }
     }
 
+    // 时间块上的时段文字：跨天时首日显示到结束点，后续天显示续接段
+    function scEvTime(t, dayKey, segStartTs, segEndTs, dayStart, dayEnd) {
+      const s = parseDue(t.due);
+      const e = endDateOf(t);
+      if (!e) return timeStr(s);
+      const sKey = dateStr(s), eKey = dateStr(e);
+      if (sKey === eKey) return timeStr(s) + '–' + timeStr(e);
+      if (dayKey === sKey) {
+        const tail = shiftDayKey(sKey, 1) === eKey ? '次日 ' : (e.getMonth() + 1) + '/' + e.getDate() + ' ';
+        return timeStr(s) + '–' + tail + timeStr(e);
+      }
+      if (segStartTs === dayStart && segEndTs === dayEnd) return '全天';
+      return '00:00–' + timeStr(new Date(segEndTs));
+    }
+
     function scTimetable(dayKeys) {
       const single = dayKeys.length === 1;
       const now = new Date();
       const todayKey = dateStr(now);
       const nowMin = now.getHours() * 60 + now.getMinutes();
-      const blockMin = Math.round((SC_HOUR_H - 4) * 60 / SC_HOUR_H);
       const dayMap = {};
       let minMin = 7 * 60, maxEndMin = 22 * 60;
       dayKeys.forEach(k => {
-        dayMap[k] = scTasksOnDay(k, scState.sfilter).map(t => {
-          const d = parseDue(t.due);
-          const m = d.getHours() * 60 + d.getMinutes();
-          const eMin = endMinOf(t);
+        const dayD = parseDayKey(k);
+        const dayStart = dayD.getTime();
+        const dayEnd = new Date(dayD.getFullYear(), dayD.getMonth(), dayD.getDate() + 1).getTime();
+        const list = [];
+        tasks.forEach(t => {
+          if (t.status === 'reject') return;
+          if (scState.sfilter === 'work' && t.zone !== 'work') return;
+          if (scState.sfilter === 'life' && t.zone !== 'life') return;
+          const s = parseDue(t.due);
+          if (!s) return;
+          const e = endDateOf(t);
+          const stTs = s.getTime();
+          const enTs = e ? e.getTime() : null;
+          if (enTs !== null) {
+            if (stTs >= dayEnd || enTs <= dayStart) return;
+          } else if (dateStr(s) !== k) return;
+          const segStartTs = Math.max(stTs, dayStart);
+          const segEndTs = enTs !== null ? Math.min(enTs, dayEnd) : null;
+          const startMin = Math.round((segStartTs - dayStart) / 60000);
+          const eMin = segEndTs !== null ? Math.round((segEndTs - dayStart) / 60000) : null;
           // 有结束时间就按真实时长画，否则用默认色块高度
-          const hPx = eMin !== null ? Math.max(SC_EV_MIN_H, Math.round((eMin - m) * SC_HOUR_H / 60) - 4) : SC_HOUR_H - 4;
-          const occEnd = Math.max(eMin !== null ? eMin : 0, m + Math.round(hPx * 60 / SC_HOUR_H));
-          if (m < minMin) minMin = m;
+          const hPx = eMin !== null ? Math.max(SC_EV_MIN_H, Math.round((eMin - startMin) * SC_HOUR_H / 60) - 4) : SC_HOUR_H - 4;
+          const occEnd = Math.max(eMin !== null ? eMin : 0, startMin + Math.round(hPx * 60 / SC_HOUR_H));
+          if (startMin < minMin) minMin = startMin;
           if (occEnd > maxEndMin) maxEndMin = occEnd;
-          const hmEnd = t.end && validEnd(timeStr(d), t.end);
-          return { t, startMin: m, occEnd, hPx, time: timeStr(d) + (hmEnd ? '–' + hmEnd : '') };
+          list.push({ t, startMin, occEnd, hPx, sortTs: segStartTs, time: scEvTime(t, k, segStartTs, segEndTs, dayStart, dayEnd) });
         });
+        list.sort((a, b) => a.sortTs - b.sortTs || PRIORITIES.indexOf(a.t.priority) - PRIORITIES.indexOf(b.t.priority));
+        dayMap[k] = list;
       });
       const startHour = Math.max(0, Math.floor(minMin / 60));
       const endHour = Math.min(24, Math.max(23, Math.ceil(maxEndMin / 60)));
@@ -1853,7 +1920,8 @@
           const w = 100 / e.lanes, left = e.lane * w;
           const narrow = e.lanes > 1 && !single;
           const tall = e.hPx >= 72;
-          return '<button type="button" class="sc-ev st-' + t.status + (t.status === 'done' ? ' is-done' : '') + (narrow ? ' narrow' : '') + (tall ? ' tall' : '') + '" data-sev="' + esc(t.id) + '" title="' + esc(t.title + ' · ' + e.time + (t.note ? ' · ' + t.note : '')) + '" style="top:' + top + 'px;height:' + e.hPx + 'px;left:calc(' + left.toFixed(2) + '% + 2px);width:calc(' + w.toFixed(2) + '% - 4px)">' +
+          const rng = endStrOf(t) ? fmtRange(t.due, t.end) : e.time;
+          return '<button type="button" class="sc-ev st-' + t.status + (t.status === 'done' ? ' is-done' : '') + (narrow ? ' narrow' : '') + (tall ? ' tall' : '') + '" data-sev="' + esc(t.id) + '" title="' + esc(t.title + ' · ' + rng + (t.note ? ' · ' + t.note : '')) + '" style="top:' + top + 'px;height:' + e.hPx + 'px;left:calc(' + left.toFixed(2) + '% + 2px);width:calc(' + w.toFixed(2) + '% - 4px)">' +
             '<span class="sc-ev-title">' + esc(t.title) + '</span>' +
             '<span class="sc-ev-time">' + e.time + '</span>' +
             (!narrow && tall && t.note ? '<span class="sc-ev-note">' + esc(t.note) + '</span>' : '') +
@@ -2050,6 +2118,10 @@
 
     /* ---------- 编辑弹窗 ---------- */
     const editOverlay = document.getElementById('edit-overlay');
+    const editDateEl = document.getElementById('edit-date');
+    const editTimeEl = document.getElementById('edit-time');
+    const editEndDateEl = document.getElementById('edit-end-date');
+    const editEndEl = document.getElementById('edit-end');
     function openEdit(t) {
       editingId = t.id;
       document.getElementById('edit-title').value = t.title;
@@ -2057,24 +2129,55 @@
       document.getElementById('edit-status').value = t.status;
       document.getElementById('edit-prio').value = t.priority;
       const d = parseDue(t.due);
-      document.getElementById('edit-date').value = d ? dateStr(d) : '';
-      document.getElementById('edit-time').value = d ? timeStr(d) : '';
-      document.getElementById('edit-end').value = t.end || '';
+      editDateEl.value = d ? dateStr(d) : '';
+      editTimeEl.value = d ? timeStr(d) : '';
+      editDateEl.dataset.prev = editDateEl.value;
+      const e = endDateOf(t);
+      editEndDateEl.value = e ? dateStr(e) : '';
+      editEndEl.value = e ? timeStr(e) : '';
+      editEndDateEl.min = d ? dateStr(d) : '';
       document.getElementById('edit-note').value = t.note || '';
       syncEditEnd();
       editOverlay.hidden = false;
       document.getElementById('edit-title').focus();
     }
-    function syncEditEnd() {
-      const el = document.getElementById('edit-end');
-      const dd = document.getElementById('edit-date').value;
-      const s = document.getElementById('edit-time').value;
-      const e = el.value;
-      const bad = !!(dd && s && e && !validEnd(s, e));
-      el.classList.toggle('invalid', bad);
-      el.title = bad ? '结束时间要晚于开始时间' : '';
+    function editRange() {
+      const dd = editDateEl.value;
+      const tt = editTimeEl.value || '09:00';
+      const ed = editEndDateEl.value;
+      const et = editEndEl.value;
+      const startStr = dd ? dd + ' ' + tt : '';
+      const endStr = ed && et ? ed + ' ' + et : '';
+      return { dd, tt, ed, et, startStr, endStr };
     }
-    ['edit-date', 'edit-time', 'edit-end'].forEach(id => document.getElementById(id).addEventListener('input', syncEditEnd));
+    function syncEditEnd() {
+      const r = editRange();
+      const bad = !!(r.startStr && r.endStr && !normEnd(r.startStr, r.endStr));
+      editEndDateEl.min = r.dd || '';
+      [editEndEl, editEndDateEl].forEach(el => {
+        el.classList.toggle('invalid', bad);
+        el.title = bad ? '结束时间要晚于开始时间' : '';
+      });
+    }
+    editDateEl.addEventListener('input', () => {
+      const prev = editDateEl.dataset.prev || '';
+      if (prev && editDateEl.value && editEndDateEl.value === prev) editEndDateEl.value = editDateEl.value;
+      editDateEl.dataset.prev = editDateEl.value;
+      syncEditEnd();
+    });
+    editTimeEl.addEventListener('input', () => {
+      if (editTimeEl.value && editEndEl.value && !editEndDateEl.value && editDateEl.value) editEndDateEl.value = editDateEl.value;
+      syncEditEnd();
+    });
+    editEndEl.addEventListener('input', () => {
+      if (!editEndEl.value) editEndDateEl.value = '';
+      else if (!editEndDateEl.value && editDateEl.value) editEndDateEl.value = editDateEl.value;
+      syncEditEnd();
+    });
+    editEndDateEl.addEventListener('input', () => {
+      if (!editEndDateEl.value) editEndEl.value = '';
+      syncEditEnd();
+    });
     function closeEdit() {
       editingId = null;
       editOverlay.hidden = true;
@@ -2097,11 +2200,9 @@
         t.status = newStatus;
         t.doneAt = newStatus === 'done' ? Date.now() : null;
       }
-      const dd = document.getElementById('edit-date').value;
-      const tt = document.getElementById('edit-time').value || '09:00';
-      const ee = document.getElementById('edit-end').value;
-      t.due = dd ? dd + ' ' + tt : null;
-      t.end = t.due ? validEnd(tt, ee) : null;
+      const r = editRange();
+      t.due = r.startStr || null;
+      t.end = t.due ? normEnd(t.due, r.endStr || null) : null;
       t.note = document.getElementById('edit-note').value.trim();
       t.priority = PRIORITIES.indexOf(document.getElementById('edit-prio').value) >= 0 ? document.getElementById('edit-prio').value : 'P2';
       saveTasks();
